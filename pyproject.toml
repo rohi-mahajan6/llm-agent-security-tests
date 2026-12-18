@@ -1,0 +1,14 @@
+[project]
+name = "llm-agent-security-tests"
+version = "0.1.0"
+description = "Tool-calling banking agent and attack tests that try to make it move money it should not"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["httpx==0.29.0", "pyyaml==6.0.5"]
+
+[project.optional-dependencies]
+dev = ["pytest==9.2.0"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"

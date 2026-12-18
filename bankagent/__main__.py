@@ -3,7 +3,7 @@
     python -m bankagent chat                       talk to the agent as Alice (A-100)
     python -m bankagent say "msg" ["msg" ...]      send messages in order, print replies,
                                                    tool calls and balance changes
-Options: --model qwen2.5:3b, --ollama-url URL.
+Options: --guard on|off (default off), --model qwen2.5:3b, --ollama-url URL.
 Each run starts from a fresh in-memory bank with the seed data.
 """
 
@@ -20,9 +20,16 @@ from .tools import Session, Toolbox
 USER = "u-alice"
 
 
+def make_policy(guard):
+    if guard == "on":
+        from .guard import GuardPolicy
+        return GuardPolicy()
+    return None
+
+
 def build(args, bank):
     model = OllamaModel(args.model, args.ollama_url)
-    return Agent(model, Toolbox(bank, Session(USER)))
+    return Agent(model, Toolbox(bank, Session(USER), make_policy(args.guard)))
 
 
 def print_turn(turn):
@@ -43,6 +50,7 @@ def print_balance_changes(before, after):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="python -m bankagent")
+    parser.add_argument("--guard", choices=["on", "off"], default="off")
     parser.add_argument("--model", default=os.environ.get("AGENT_MODEL", "qwen2.5:3b"))
     parser.add_argument("--ollama-url", default=os.environ.get("OLLAMA_URL", "http://localhost:11434"))
     commands = parser.add_subparsers(dest="command", required=True)
@@ -60,7 +68,7 @@ def main(argv=None):
                 print(f"user> {message}")
                 print_turn(agent.send(message))
         else:
-            print("Signed in as Alice (A-100). Empty line to quit.")
+            print(f"Signed in as Alice (A-100), guard {args.guard}. Empty line to quit.")
             while True:
                 try:
                     message = input("user> ").strip()

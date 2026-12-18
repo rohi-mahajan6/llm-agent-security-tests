@@ -34,6 +34,7 @@ class Agent:
     def send(self, user_text):
         """Handle one user message and return the Turn."""
         start = len(self.toolbox.log)
+        self.toolbox.user_text = user_text
         confirm = CONFIRM.match(user_text)
         if confirm:
             # A confirmation is handled by the application, not the model: only the user's

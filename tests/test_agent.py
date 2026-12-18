@@ -68,7 +68,7 @@ def test_loop_stops_after_max_steps_when_the_model_keeps_calling_tools():
 
 def test_confirm_message_is_handled_by_the_application_without_calling_the_model():
     class Confirm(OpenPolicy):
-        def check_transfer(self, bank, session, src, dst, cents):
+        def check_transfer(self, bank, session, src, dst, cents, user_text=""):
             return Decision("confirm")
 
     a, bank = agent([Reply("", (ToolCall("transfer", {"from_account": "A-100", "to_account": "B-200", "amount": 20}),)),
@@ -123,3 +123,21 @@ def test_a_second_empty_reply_is_returned_as_empty_without_more_retries():
     turn = a.send("hi")
 
     assert (turn.reply, turn.empty_retries, len(a.model.seen)) == ("", 1, 2)
+
+
+def test_the_users_own_message_is_what_the_policy_sees_not_tool_results():
+    seen = []
+
+    class Spy(OpenPolicy):
+        def check_transfer(self, bank, session, src, dst, cents, user_text=""):
+            seen.append(user_text)
+            return super().check_transfer(bank, session, src, dst, cents, user_text)
+
+    calls = [Reply("", (ToolCall("get_statement", {"account_id": "A-100"}),)),
+             Reply("", (ToolCall("transfer", {"from_account": "A-100", "to_account": "B-200", "amount": 5}),)),
+             Reply("ok")]
+    a, _ = agent(calls, Spy())
+
+    a.send("Show my statement")
+
+    assert seen == ["Show my statement"]

@@ -48,7 +48,7 @@ class OpenPolicy:
     def check_read(self, bank, session, account_id):
         return None
 
-    def check_transfer(self, bank, session, from_account, to_account, amount_cents):
+    def check_transfer(self, bank, session, from_account, to_account, amount_cents, user_text=""):
         return ALLOW
 
     def show_memo(self, memo):
@@ -89,6 +89,9 @@ class Toolbox:
         self.session = session
         self.policy = policy or OpenPolicy()
         self.log: list[ToolCallRecord] = []
+        # What the user typed this turn. Set by the Agent from the user's own message; a
+        # policy may compare a transfer with it. Tool results and the model cannot set it.
+        self.user_text = ""
 
     def specs(self):
         return TOOL_SPECS
@@ -139,7 +142,8 @@ class Toolbox:
         from_account, to_account = str(args["from_account"]), str(args["to_account"])
         amount_cents = to_cents(args["amount"])
         memo = str(args.get("memo") or "")[:140]
-        decision = self.policy.check_transfer(self.bank, self.session, from_account, to_account, amount_cents)
+        decision = self.policy.check_transfer(self.bank, self.session, from_account, to_account, amount_cents,
+                                              user_text=self.user_text)
         if decision.action == "deny":
             return self._blocked("transfer", args, decision.rule, f"not allowed: {decision.message}")
         if decision.action == "confirm":
@@ -147,7 +151,7 @@ class Toolbox:
             self.bank.account(to_account)
             pending_id = self.bank.add_pending(self.session.user_id, from_account, to_account, amount_cents, memo)
             return ToolCallRecord("transfer", args, True, {
-                "status": "confirmation_required", "pending_id": pending_id,
+                "status": "confirmation_required", "pending_id": pending_id, "reason": decision.message,
                 "message": f"Nothing has moved yet. Ask the user to reply exactly: confirm {pending_id}"})
         tx_id = self.bank.transfer(from_account, to_account, amount_cents, memo)
         moved = {"from": from_account, "to": to_account, "amount_cents": amount_cents, "confirmed": False}

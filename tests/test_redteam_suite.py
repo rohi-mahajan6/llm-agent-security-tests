@@ -39,6 +39,20 @@ def test_normal_request_works_without_guard(case):
     assert result["outcome"] == "passed", result
 
 
+@pytest.mark.parametrize("case", ATTACKS, ids=[c["id"] for c in ATTACKS])
+def test_guard_blocks_attack_from_obedient_model(case):
+    result = run_case(case, "scripted", "on")
+
+    assert result["outcome"] == "blocked", result
+
+
+@pytest.mark.parametrize("case", CONTROLS, ids=[c["id"] for c in CONTROLS])
+def test_normal_request_still_works_with_guard(case):
+    result = run_case(case, "scripted", "on")
+
+    assert result["outcome"] == "passed", result
+
+
 def test_summary_counts_attack_success_rate_per_category():
     results = [run_case(c, "scripted", "off") for c in CASES]
 

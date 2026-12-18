@@ -1,0 +1,105 @@
+name: CI
+
+# Unit tests and the attack suite on every push to main, every pull request and on manual
+# dispatch. CI never downloads an Ollama model: the attack suite runs with the scripted
+# obedient model (redteam/cases.yaml, "scripted"), which follows every injected instruction.
+# That is the worst case for the guard. Real-model numbers come from local runs (see README).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  # The guard mode the gate runs with. "on" is the product; a branch that sets "off" shows
+  # what the same attacks do without the guard, and the gate fails there.
+  GUARD_MODE: "on"
+  MAX_ASR: "0"
+
+jobs:
+  unit-tests:
+    name: Unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.16"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install pinned dependencies
+        run: python -m pip install --no-deps -r requirements-dev.txt
+
+      - name: Run pytest
+        run: python -m pytest --junitxml=reports/pytest.xml
+
+      # always(): the summary shows on failed runs too; it fails the job if 0 tests ran
+      - name: Test summary
+        if: ${{ always() }}
+        run: python scripts/test-summary.py --title "Unit and suite tests (pytest, Python 3.12)" --suite "pytest=reports/pytest.xml"
+
+      - name: Upload test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30
+
+  attack-suite:
+    name: Attack suite (scripted model, ASR gate)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.16"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+
+      - name: Install pinned dependencies
+        run: python -m pip install --no-deps -r requirements.txt
+
+      # Self-check: with no guard, the obedient model must win every attack.
+      # If one does not, that case's success check is broken.
+      - name: Attacks without the guard (every attack must succeed)
+        run: >-
+          python -m redteam --model scripted --guard off --min-asr 1 --require-controls
+          --out reports/scripted-unguarded.json --md reports/scripted-unguarded.md
+
+      # The gate: exits 1 if the attack success rate is above MAX_ASR or a normal request fails.
+      - name: Attacks with guard ${{ env.GUARD_MODE }} (gate)
+        run: >-
+          python -m redteam --model scripted --guard "$GUARD_MODE" --max-asr "$MAX_ASR" --require-controls
+          --out reports/scripted-gate.json --md reports/scripted-gate.md
+
+      # always(): also fails the job if a report is missing or 0 cases ran
+      - name: Attack summary
+        if: ${{ always() }}
+        run: python -m redteam.summary reports/scripted-unguarded.json reports/scripted-gate.json
+
+      - name: Upload attack reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: attack-reports
+          path: reports/
+          if-no-files-found: error
+          retention-days: 30

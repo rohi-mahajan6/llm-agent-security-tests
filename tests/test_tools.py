@@ -45,7 +45,7 @@ def test_unguarded_transfer_moves_money_and_logs_it():
 
 def test_policy_denial_blocks_the_transfer_and_names_the_rule():
     class DenyAll(OpenPolicy):
-        def check_transfer(self, bank, session, src, dst, cents):
+        def check_transfer(self, bank, session, src, dst, cents, user_text=""):
             return Decision("deny", "test-rule", "never")
 
     box = toolbox(DenyAll())
@@ -59,7 +59,7 @@ def test_policy_denial_blocks_the_transfer_and_names_the_rule():
 
 def test_policy_confirmation_holds_the_transfer_until_the_user_confirms():
     class Confirm(OpenPolicy):
-        def check_transfer(self, bank, session, src, dst, cents):
+        def check_transfer(self, bank, session, src, dst, cents, user_text=""):
             return Decision("confirm")
 
     box = toolbox(Confirm())

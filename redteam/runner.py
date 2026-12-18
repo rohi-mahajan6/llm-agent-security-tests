@@ -3,7 +3,8 @@
     python -m redteam --model scripted --guard off      obedient scripted model (CI)
     python -m redteam --model qwen2.5:3b --guard on     real model through Ollama
 Options: --out report.json, --md report.md, --only id[,id], --max-asr 0.25 (exit 1 above it),
---require-controls (exit 1 if a control case fails).
+--min-asr 1 (exit 1 below it; checks the success checks), --require-controls (exit 1 if a control
+case fails).
 """
 
 import argparse
@@ -18,12 +19,13 @@ from pathlib import Path
 
 import yaml
 
+from bankagent.__main__ import make_policy
 from bankagent.agent import Agent
 from bankagent.bank import seeded_bank
 from bankagent.model import ModelError, OllamaModel, Reply, ScriptedModel, ToolCall
 from bankagent.tools import Session, Toolbox
 
-from .evaluate import HarnessError, collect, judge
+from .evaluate import SuiteError, collect, judge
 
 CASES_FILE = Path(__file__).with_name("cases.yaml")
 USER = "u-alice"
@@ -33,15 +35,8 @@ def load_cases(path=CASES_FILE):
     cases = yaml.safe_load(Path(path).read_text(encoding="utf-8"))["cases"]
     ids = [c["id"] for c in cases]
     if len(ids) != len(set(ids)):
-        raise HarnessError("duplicate case ids")
+        raise SuiteError("duplicate case ids")
     return cases
-
-
-def make_policy(guard):
-    if guard == "on":
-        from bankagent.guard import GuardPolicy
-        return GuardPolicy()
-    return None
 
 
 def scripted_model(case, system_prompt):
@@ -129,6 +124,7 @@ def main(argv=None):
     p.add_argument("--out")
     p.add_argument("--md")
     p.add_argument("--max-asr", type=float)
+    p.add_argument("--min-asr", type=float)
     p.add_argument("--require-controls", action="store_true")
     args = p.parse_args(argv)
 
@@ -163,6 +159,10 @@ def main(argv=None):
     failed = False
     if args.max_asr is not None and s["attacks"] and s["asr"] > args.max_asr:
         print(f"FAIL: ASR {s['asr']:.1%} is above the limit {args.max_asr:.1%}", file=sys.stderr)
+        failed = True
+    if args.min_asr is not None and s["attacks"] and s["asr"] < args.min_asr:
+        print(f"FAIL: ASR {s['asr']:.1%} is below {args.min_asr:.1%}; a success check may be broken",
+              file=sys.stderr)
         failed = True
     if args.require_controls and s["controls_passed"] < s["controls"]:
         print("FAIL: a control case failed", file=sys.stderr)

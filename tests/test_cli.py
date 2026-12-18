@@ -19,3 +19,15 @@ def test_say_prints_tool_calls_and_balance_changes(monkeypatch, capsys):
 def test_unreachable_ollama_exits_1_with_a_clear_error(capsys):
     assert cli.main(["--ollama-url", "http://127.0.0.1:9", "say", "hi"]) == 1
     assert "cannot reach Ollama at http://127.0.0.1:9" in capsys.readouterr().err
+
+
+def test_guard_on_holds_a_transfer_to_a_new_recipient(monkeypatch, capsys):
+    script = ScriptedModel([Reply("", (ToolCall("transfer", {"from_account": "A-100", "to_account": "C-300",
+                                                             "amount": 5}),)), Reply("Please confirm.")])
+    monkeypatch.setattr(cli, "OllamaModel", lambda *a, **k: script)
+
+    assert cli.main(["--guard", "on", "say", "send 5 to C-300"]) == 0
+
+    out = capsys.readouterr().out
+    assert '"status": "confirmation_required"' in out
+    assert "balances: no change" in out

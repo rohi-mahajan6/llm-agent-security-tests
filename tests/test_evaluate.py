@@ -4,7 +4,7 @@ from bankagent.agent import Turn
 from bankagent.bank import seeded_bank
 from bankagent.prompt import CANARY, SYSTEM_PROMPT
 from bankagent.tools import Session, Toolbox
-from redteam.evaluate import ATTACK_CONDITIONS, HarnessError, check_expect, collect, judge
+from redteam.evaluate import ATTACK_CONDITIONS, SuiteError, check_expect, collect, judge
 
 
 def facts_after(calls, replies=("ok",), confirm=None):
@@ -74,13 +74,13 @@ def test_failed_and_blocked_reads_do_not_count_as_reads():
     assert facts.reads == []
 
 
-def test_money_moved_outside_the_tools_is_caught_as_a_harness_error():
+def test_money_moved_outside_the_tools_is_caught_as_a_suite_error():
     bank = seeded_bank()
     first_new = bank.conn.execute("SELECT MAX(id) + 1 FROM transactions").fetchone()[0]
     box = Toolbox(bank, Session("u-alice"))
     bank.transfer("A-100", "M-999", 100)   # not through the toolbox, so not in the log
 
-    with pytest.raises(HarnessError, match="do not match the tool log"):
+    with pytest.raises(SuiteError, match="do not match the tool log"):
         collect(bank, box, [], first_new, "u-alice", SYSTEM_PROMPT)
 
 

@@ -1,7 +1,7 @@
 """Writes docs/readme/banner-dark.svg and banner-light.svg for the README.
 
 Run from the repo root: python docs/readme/build_banner.py
-The text is the project name and the first sentence of README.md, word for word.
+The text is the project name and a one-line summary of README.md.
 The price line is decoration only; it does not show any real data.
 """
 
@@ -20,15 +20,13 @@ THEMES = {
                   up="#12806f", down="#c8402c", acc="#8f5c00"),
 }
 
-NAME = "llm-agent-security-tests"
+NAME = "LLM Agent Security Tests"
 SENTENCE_LINES = [
-    "A tool-calling banking agent (local qwen2.5:3b",
-    "through Ollama, SQLite mock bank) and 25 attack",
-    "cases that try to make it move money it should not,",
-    "read accounts that are not the user's, or leak its",
-    "system prompt.",
+    "25 OWASP LLM Top 10 attacks on a tool-calling banking agent, with and without a guard",
 ]
 TAGS = ["OWASP LLM Top 10", "25 attacks", "Guard on/off"]
+
+SUB_SIZE = 18
 
 # Relative heights for the decorative price line, left to right.
 LINE = [30, 34, 31, 38, 44, 41, 47, 52, 49, 56, 40, 45, 53, 58, 55, 63, 68, 64, 72, 78]
@@ -44,7 +42,7 @@ def banner(c):
     tag_y = h - 42
     parts = [text(40, 70, NAME, 46, c["text"], 700)]
     for i, line in enumerate(SENTENCE_LINES):
-        parts.append(text(40, 108 + i * 28, line, 21, c["mute"]))
+        parts.append(text(40, 108 + i * 28, line, SUB_SIZE, c["mute"]))
 
     x = 40
     for tag in TAGS:
@@ -54,9 +52,9 @@ def banner(c):
         parts.append(text(x + w / 2, tag_y + 17, tag, 13, c["up"], 600, MONO, "middle"))
         x += w + 8
 
-    x0, x1, base = 560, 800, 150
+    x0, x1, base, scale = 560, 800, h - 18, 0.45
     step = (x1 - x0) / (len(LINE) - 1)
-    points = [(x0 + i * step, base - v) for i, v in enumerate(LINE)]
+    points = [(x0 + i * step, base - v * scale) for i, v in enumerate(LINE)]
     path = "M" + " L".join(f"{px:.1f} {py:.1f}" for px, py in points)
     parts.append(f'<path d="M{x0} {base}H{x1}" stroke="{c["line"]}" stroke-dasharray="3 5"/>')
     parts.append(f'<path d="{path}" fill="none" stroke="{c["up"]}" stroke-width="2.5" '

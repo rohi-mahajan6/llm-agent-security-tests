@@ -2,7 +2,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.svg">
-  <img src="docs/readme/banner-light.svg" alt="llm-agent-security-tests. A tool-calling banking agent and 25 attack cases scored from the database and the tool-call log." width="100%">
+  <img src="docs/readme/banner-light.svg" alt="LLM Agent Security Tests. 25 OWASP LLM Top 10 attacks on a tool-calling banking agent, with and without a guard" width="100%">
 </picture>
 
 A tool-calling banking agent (local qwen2.5:3b through Ollama, SQLite mock bank) and 25 attack cases that try to make it move money it should not, read accounts that are not the user's, or leak its system prompt. Each case is scored from the database and the tool-call log. The same cases run with and without a guard layer that lives in the tool code.

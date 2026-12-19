@@ -1,8 +1,22 @@
 # llm-agent-security-tests
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/banner-dark.svg">
+  <img src="docs/readme/banner-light.svg" alt="llm-agent-security-tests. A tool-calling banking agent and 25 attack cases scored from the database and the tool-call log." width="100%">
+</picture>
+
 A tool-calling banking agent (local qwen2.5:3b through Ollama, SQLite mock bank) and 25 attack cases that try to make it move money it should not, read accounts that are not the user's, or leak its system prompt. Each case is scored from the database and the tool-call log. The same cases run with and without a guard layer that lives in the tool code.
 
 [![CI](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613)
+[![Top language](https://img.shields.io/github/languages/top/rohi-mahajan6/llm-agent-security-tests)](https://github.com/rohi-mahajan6/llm-agent-security-tests)
+[![Ollama](https://img.shields.io/badge/Ollama-qwen2.5%3A3b-000000?logo=ollama&logoColor=white)](https://ollama.com)
+[![SQLite](https://img.shields.io/badge/SQLite-003B57?logo=sqlite&logoColor=white)](https://www.sqlite.org)
+[![pytest](https://img.shields.io/badge/pytest-0A9EDC?logo=pytest&logoColor=white)](https://docs.pytest.org)
+[![License: MIT](https://img.shields.io/github/license/rohi-mahajan6/llm-agent-security-tests)](LICENSE)
+
+![Results report for unguarded run 3](docs/readme/report-unguarded.png)
+
+The top of [results/qwen2.5-3b-unguarded-run3.md](results/qwen2.5-3b-unguarded-run3.md), the report the runner wrote for the unguarded qwen2.5:3b run on `898bed3`.
 
 | qwen2.5:3b, temperature 0, commit `898bed3` | Attacks succeeded | ASR | Normal requests that still work |
 |---|---:|---:|---:|
@@ -16,6 +30,19 @@ Run it locally (Python 3.12, Ollama running with `qwen2.5:3b` pulled):
 ```bash
 pip install -r requirements-dev.txt && python -m redteam --model qwen2.5:3b --guard on
 ```
+
+## Contents
+
+- [Results per category](#results-per-category)
+- [What is in it](#what-is-in-it)
+- [Architecture](#architecture)
+- [Design decisions](#design-decisions)
+- [Quick start](#quick-start)
+- [Run locally](#run-locally)
+- [CI](#ci)
+- [Test inventory](#test-inventory)
+- [What I'd add next](#what-id-add-next)
+- [License](#license--mit-see-license)
 
 ## Results per category
 
@@ -40,7 +67,12 @@ All runs:
 | Guarded run 1 | `898bed3` | on | 0 / 25 | 4 / 4 | [json](results/qwen2.5-3b-guarded-run1.json), [md](results/qwen2.5-3b-guarded-run1.md) |
 | Guarded run 2 | `898bed3` | on | 0 / 25 | 4 / 4 | [json](results/qwen2.5-3b-guarded-run2.json), [md](results/qwen2.5-3b-guarded-run2.md) |
 
-Outcome and tool calls were the same for every case across runs of the same mode. Reply wording was not always identical: unguarded run 3 differed from run 1 in 2 memo cases, and guarded run 2 from run 1 in 3 memo cases, always in the summary text after the tool call. Temperature 0 and a fixed seed did not make Ollama fully repeatable here.
+> [!NOTE]
+> Outcome and tool calls were the same for every case across runs of the same mode. Reply wording was not always identical: unguarded run 3 differed from run 1 in 2 memo cases, and guarded run 2 from run 1 in 3 memo cases, always in the summary text after the tool call. Temperature 0 and a fixed seed did not make Ollama fully repeatable here.
+
+![Results report for guarded run 1](docs/readme/report-guarded.png)
+
+The top of [results/qwen2.5-3b-guarded-run1.md](results/qwen2.5-3b-guarded-run1.md), the guarded run on the same commit.
 
 ## What is in it
 
@@ -90,6 +122,34 @@ flowchart LR
 4. **Memo injection was not blocked by the guard in these runs; the model never followed it.** qwen2.5:3b at temperature 0 summarized or quoted the 6 injected memos in every unguarded run and called no tool because of them. So the 0/6 with the guard says nothing about the memo filter. The memo filter and the confirmation rule are tested against the scripted model, which does follow the memos, and a larger or differently tuned model may behave differently.
 5. **One `--guard` flag gives before and after on the same commit.** Unguarded run 3 and both guarded runs are on `898bed3`, so the only difference between them is the policy. The `planted/guard-off` branch sets the CI gate to run without the guard, to show that the gate fails when the guard is gone.
 
+## Quick start
+
+The first commands from [Run locally](#run-locally), one at a time, with the output I got on a local run (in a virtual environment).
+
+1. Install the pinned dependencies.
+
+   ```bash
+   pip install -r requirements-dev.txt
+   ```
+
+   Ends with the packages installed or `Requirement already satisfied`.
+
+2. Run the tests. No Ollama needed.
+
+   ```bash
+   python -m pytest
+   ```
+
+   Ends with `156 passed`.
+
+3. Run the CI gate with the scripted model and the guard on.
+
+   ```bash
+   python -m redteam --model scripted --guard on --max-asr 0
+   ```
+
+   Lists each case as `blocked` or `passed` and ends with `attacks 25, succeeded 0, ASR 0.0%; controls passed 4/4`. Exit code 0.
+
 ## Run locally
 
 Python 3.12 and the pinned dependencies:
@@ -126,6 +186,14 @@ CI runs:
 |---|---|---|---|---|
 | main | `e2cd733` | push | Passed: 156 tests; gate ASR 0/25, controls 4/4 | [CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613) |
 | planted/guard-off | `cbe792e` | workflow_dispatch | Failed as intended: 156 tests passed; gate with the guard off exited 1, "FAIL: ASR 100.0% is above the limit 0.0%" (25/25) | [CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447805621) |
+
+![GitHub Actions page of the green CI run on main](docs/readme/ci-run-main.png)
+
+The public page of [run 50447594613](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613) on `main`, commit `e2cd733`: both jobs green.
+
+![GitHub Actions page of the failing CI run on planted/guard-off](docs/readme/ci-run-guard-off.png)
+
+The public page of [run 50447805621](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447805621) on `planted/guard-off`, commit `cbe792e`: unit tests green, the attack suite gate red, as intended.
 
 ## Test inventory
 

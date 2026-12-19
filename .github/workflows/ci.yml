@@ -24,7 +24,7 @@ defaults:
 env:
   # The guard mode the gate runs with. "on" is the product; a branch that sets "off" shows
   # what the same attacks do without the guard, and the gate fails there.
-  GUARD_MODE: "on"
+  GUARD_MODE: "off"
   MAX_ASR: "0"
 
 jobs:

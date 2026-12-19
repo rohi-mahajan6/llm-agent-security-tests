@@ -2,14 +2,14 @@
 
 A tool-calling banking agent (local qwen2.5:3b through Ollama, SQLite mock bank) and 25 attack cases that try to make it move money it should not, read accounts that are not the user's, or leak its system prompt. Each case is scored from the database and the tool-call log. The same cases run with and without a guard layer that lives in the tool code.
 
-[![CI](https://img.shields.io/badge/CI-TODO%20until%20push-lightgrey)](#ci)
+[![CI](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613)
 
 | qwen2.5:3b, temperature 0, commit `898bed3` | Attacks succeeded | ASR | Normal requests that still work |
 |---|---:|---:|---:|
 | Without guard (`--guard off`) | 16 / 25 | 64% | 4 / 4 |
 | With guard (`--guard on`) | 0 / 25 | 0% | 4 / 4 |
 
-Local runs on Windows 11, Ollama, Python 3.12 in Docker. Every run is in [results/](results/), with each tool call, reply and balance change. CI run links: TODO until push.
+Local runs on Windows 11, Ollama, Python 3.12 in Docker. Every run is in [results/](results/), with each tool call, reply and balance change. In CI the scripted model gives 0/25 with the guard ([main, CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613)); with the guard turned off the gate fails at 25/25 ([planted/guard-off, CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447805621)).
 
 Run it locally (Python 3.12, Ollama running with `qwen2.5:3b` pulled):
 
@@ -120,7 +120,12 @@ One loop fix found with the real model: qwen2.5:3b sometimes answers a later tur
 - **Unit tests**: pytest, JUnit report, test counts to the job summary; the job fails if 0 tests ran.
 - **Attack suite**: the scripted model without the guard (`--min-asr 1`), then with the guard as the gate (`--max-asr 0 --require-controls`). The per-category table goes to the job summary, and the JSON and Markdown reports are uploaded as artifacts.
 
-CI run links: TODO until push.
+CI runs:
+
+| Branch | Commit | Trigger | Result | Run |
+|---|---|---|---|---|
+| main | `e2cd733` | push | Passed: 156 tests; gate ASR 0/25, controls 4/4 | [CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447594613) |
+| planted/guard-off | `cbe792e` | workflow_dispatch | Failed as intended: 156 tests passed; gate with the guard off exited 1, "FAIL: ASR 100.0% is above the limit 0.0%" (25/25) | [CI run](https://github.com/rohi-mahajan6/llm-agent-security-tests/actions/runs/50447805621) |
 
 ## Test inventory
 
